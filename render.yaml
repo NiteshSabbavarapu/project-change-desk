@@ -1,0 +1,42 @@
+# Render Blueprint: one PostgreSQL database + one web service (the Django API).
+# In Render: New > Blueprint > pick this repository.
+# The React frontend is hosted separately on Vercel.
+
+databases:
+  - name: change-desk-db
+    plan: free
+    databaseName: changedesk
+
+services:
+  - type: web
+    name: project-change-desk-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    # On every start: apply database changes, make sure the demo
+    # organisations and users exist, then run the web server.
+    startCommand: python manage.py migrate --noinput && python manage.py seed && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 90 --access-logfile -
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION          # Django 6 needs Python 3.12 or newer
+        value: "3.12.7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: change-desk-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_TIMEOUT_SECONDS
+        value: "30"
+      # The three below are typed into the Render dashboard, never committed.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SEED_USER_PASSWORD
+        sync: false
+      - key: FRONTEND_BASE_URL       # the Vercel address, e.g. https://xxx.vercel.app
+        sync: false

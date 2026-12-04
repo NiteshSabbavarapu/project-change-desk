@@ -91,6 +91,14 @@ class BaseTestCase(APITestCase):
 
 class AccessControlTests(BaseTestCase):
 
+    def test_health_check_is_public_and_shows_no_data(self):
+        response = self.client.get("/api/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+        # Works even when called with a host name Django does not know
+        odd_host = self.client.get("/api/health/", HTTP_HOST="10.0.0.5:10000")
+        self.assertEqual(odd_host.status_code, 200)
+
     def test_not_logged_in_is_rejected(self):
         self.assertEqual(self.client.get("/api/projects/").status_code, 401)
 

@@ -15,7 +15,7 @@ Built for the FUTÉ Full-Stack AI Developer Practical Assessment.
 
 | Item | Value |
 |---|---|
-| Live URL | _to be added after deployment_ |
+| Live URL | _to be added after deployment_ (frontend on Vercel, API on Render) |
 | Test accounts | `alpha_designer`, `alpha_reviewer`, `alpha_marketing`, `beta_reviewer` (password shared separately, never in this repository) |
 | Hours spent | _to be filled in by the candidate_ |
 | Incomplete features | See [Known limitations](#9-known-limitations) |
@@ -27,13 +27,14 @@ Built for the FUTÉ Full-Stack AI Developer Practical Assessment.
 | Frontend | React 19 (Vite), React Router, axios, plain CSS |
 | Backend | Python, Django 6, Django REST Framework |
 | Database | PostgreSQL in the cloud, SQLite for local demo |
+| Hosting | Vercel (frontend), Render (API and PostgreSQL) |
 | AI | OpenAI Chat Completions, JSON output (`gpt-4o-mini` by default) |
 | Auth | DRF token authentication |
 
 ## 3. Architecture
 
 ```
- Browser (React)                    Django REST API                     PostgreSQL
+ Browser (React, Vercel)            Django REST API (Render)            PostgreSQL (Render)
 ┌────────────────┐   HTTPS + token  ┌──────────────────────────┐        ┌──────────┐
 │ Login          │ ───────────────► │ 1. Token authentication  │        │          │
 │ Projects       │                  │ 2. Role check (403)      │ ─────► │ 8 tables │
@@ -119,6 +120,7 @@ except login.
 
 | Method | URL | Who | Purpose |
 |---|---|---|---|
+| GET | `/health/` | anyone | Health check; shows no data |
 | POST | `/auth/login/` | anyone | Returns token, role and organisation |
 | GET | `/auth/me/` | logged in | Current user |
 | POST | `/auth/logout/` | logged in | Deletes the token |
@@ -217,13 +219,14 @@ Backend (`backend/.env`):
 |---|---|
 | `DJANGO_SECRET_KEY` | Django secret key |
 | `DJANGO_DEBUG` | `True` locally, `False` in the cloud |
-| `BACKEND_BASE_URL` | Public address of the API, e.g. `http://localhost:8000` |
+| `BACKEND_BASE_URL` | Public address of the API, e.g. `http://localhost:8000` (on Render it is taken from `RENDER_EXTERNAL_URL`) |
 | `FRONTEND_BASE_URL` | Public address of the frontend, e.g. `http://localhost:5173` |
 | `DATABASE_URL` | PostgreSQL URL; leave unset to use SQLite |
 | `OPENAI_API_KEY` | OpenAI key (server only) |
 | `OPENAI_MODEL` | Model name, default `gpt-4o-mini` |
 | `OPENAI_TIMEOUT_SECONDS` | Timeout for the AI call, default `30` |
 | `SEED_USER_PASSWORD` | Password given to the seeded test accounts |
+| `NUM_PROXIES` | Optional. Number of trusted proxies in front of Django, for rate limiting |
 
 Frontend (`frontend/.env`):
 
@@ -242,7 +245,7 @@ source venv/bin/activate
 python manage.py test
 ```
 
-17 tests in three groups. OpenAI is replaced with a fake in tests, so they need
+18 tests in three groups. OpenAI is replaced with a fake in tests, so they need
 no key and cost nothing.
 
 | Group | Examples |
@@ -262,7 +265,11 @@ organisations, projects and users.
 
 ## 9. Known limitations
 
-- **Not deployed yet.** The cloud deployment and live URL are still to be done.
+- **Free hosting sleeps.** Render's free web service stops after about 15 idle
+  minutes; the first request afterwards takes up to a minute. Render's free
+  PostgreSQL is also time-limited.
+- **Login rate limit behind a proxy.** `NUM_PROXIES` is not set on Render, so the
+  limit keys on the forwarded-address header, which a determined client can vary.
 - **The AI call runs inside the upload request.** The user waits for it. A
   production version would use a background queue (for example Celery) and
   show progress.
@@ -288,16 +295,39 @@ approval, while Alpha does not. The same approach holds for 100 organisations;
 at that scale the next steps would be database indexes on `organisation`, an
 admin screen for onboarding, and per-organisation usage limits for AI calls.
 
-## 11. Deployment (planned)
+## 11. Deployment
 
-1. Create a managed PostgreSQL database and set `DATABASE_URL`.
-2. Deploy `backend/` as a Python web service:
-   `pip install -r requirements.txt`, `python manage.py migrate`,
-   `python manage.py seed`, then `gunicorn config.wsgi`.
-3. Set all backend environment variables, with `DJANGO_DEBUG=False`.
-4. Build `frontend/` with `VITE_API_BASE_URL` set to the API address and host
-   the `dist/` folder as a static site.
-5. Set `BACKEND_BASE_URL` and `FRONTEND_BASE_URL` to the two public addresses.
+```
+Vercel  (React build, HTTPS)  ──►  Render web service (Django + gunicorn, HTTPS)  ──►  Render PostgreSQL
+```
+
+**Backend and database: Render.** `render.yaml` describes both.
+
+1. In Render choose **New > Blueprint** and pick this repository.
+2. Enter the three values Render asks for: `OPENAI_API_KEY`,
+   `SEED_USER_PASSWORD` and `FRONTEND_BASE_URL` (the Vercel address; it can be
+   filled in after step 4).
+3. Render installs the packages, then on every start runs the migrations and
+   the seed command before starting gunicorn. `DATABASE_URL` and
+   `DJANGO_SECRET_KEY` are created by Render. The API's own address is read from
+   Render's `RENDER_EXTERNAL_URL`, so `BACKEND_BASE_URL` needs no value there.
+
+**Frontend: Vercel.**
+
+4. Import the repository in Vercel with **Root Directory** `frontend`, and set
+   `VITE_API_BASE_URL` to the Render address (for example
+   `https://project-change-desk-api.onrender.com`). `frontend/vercel.json` sends
+   every path to the React app so page refreshes work.
+5. Put the Vercel address into `FRONTEND_BASE_URL` on Render. Only that address
+   is allowed to call the API (CORS).
+
+**Health check:** `GET /api/health/` returns `{"status": "ok"}` when the API can
+reach its database. Render uses it to decide whether a deploy is healthy.
+
+**Earlier AWS attempt.** The first plan was EC2 + RDS + CloudFront. The AWS
+account available was restricted by an organisation policy that denies EC2 and
+RDS, so the app was deployed on Render and Vercel instead. The AWS files from
+that attempt are in the Git history (commit `718d0b7`) and were never run.
 
 ## 12. AI assistance and third-party code
 

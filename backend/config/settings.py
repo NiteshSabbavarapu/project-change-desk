@@ -37,8 +37,14 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 # Base URLs: the ONLY two values to change when deploying.
 # Local defaults are below; in the cloud set them as environment variables.
 # ---------------------------------------------------------------------------
-BACKEND_BASE_URL = os.environ.get('BACKEND_BASE_URL', 'http://localhost:8000').rstrip('/')
-FRONTEND_BASE_URL = os.environ.get('FRONTEND_BASE_URL', 'http://localhost:5173').rstrip('/')
+# On Render, RENDER_EXTERNAL_URL is set automatically, so the backend
+# address needs no manual setting there.
+BACKEND_BASE_URL = (
+    os.environ.get('BACKEND_BASE_URL')
+    or os.environ.get('RENDER_EXTERNAL_URL')
+    or 'http://localhost:8000'
+).rstrip('/')
+FRONTEND_BASE_URL = (os.environ.get('FRONTEND_BASE_URL') or 'http://localhost:5173').rstrip('/')
 
 # Everything host-related is derived from the two base URLs above.
 ALLOWED_HOSTS = [urlparse(BACKEND_BASE_URL).hostname]
@@ -62,6 +68,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'core.middleware.HealthCheckMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
@@ -156,8 +163,8 @@ REST_FRAMEWORK = {
     ],
     # Limits password guessing on the login API
     'DEFAULT_THROTTLE_RATES': {'login': '10/min'},
-    # Behind CloudFront + nginx the real visitor IP is 2 proxies back.
-    # Unset locally (no proxies).
+    # Optional: number of trusted proxies in front of Django, so the limit
+    # uses the real visitor address. Unset locally (no proxies).
     'NUM_PROXIES': int(os.environ['NUM_PROXIES']) if os.environ.get('NUM_PROXIES') else None,
 }
 
@@ -177,13 +184,14 @@ OPENAI_TIMEOUT_SECONDS = int(os.environ.get('OPENAI_TIMEOUT_SECONDS', '30'))
 if not DEBUG:
     if SECRET_KEY == 'dev-only-insecure-key':
         raise RuntimeError('Set DJANGO_SECRET_KEY in production.')
-    # nginx tells Django the original request was HTTPS
+    # The host's proxy tells Django the original request was HTTPS
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     # Browsers remember to use HTTPS for one day. The HTTP -> HTTPS redirect
-    # itself is done by CloudFront, so SECURE_SSL_REDIRECT is not needed here.
+    # itself is done by the hosting platform, so SECURE_SSL_REDIRECT is not
+    # needed here.
     SECURE_HSTS_SECONDS = 86400
     SILENCED_SYSTEM_CHECKS = ['security.W008']
     X_FRAME_OPTIONS = 'DENY'
