@@ -266,77 +266,26 @@ organisations, projects and users.
 
 ## 9. Known limitations
 
-- **Free hosting sleeps.** Render's free web service stops after about 15 idle
-  minutes; the first request afterwards takes up to a minute. Render's free
-  PostgreSQL is also time-limited.
-- **Login rate limit behind a proxy.** `NUM_PROXIES` is not set on Render, so the
-  limit keys on the forwarded-address header, which a determined client can vary.
-- **The AI call runs inside the upload request.** The user waits for it. A
-  production version would use a background queue (for example Celery) and
-  show progress.
-- **Each version is compared with the previous upload,** not with the last
-  approved state. If a change is rejected, the next comparison still uses the
-  rejected version as its baseline.
-- **Alerts have no read or unread state.**
-- **No Sales test user is seeded.** The role exists and Sales alerts are
-  created, but only the four accounts named in the brief are seeded.
-- **No user or organisation management screens.** Organisations and users are
-  created by the seed command or Django admin.
-- **Scanned PDFs are not supported** (no OCR); only text-based PDFs work.
-- **The token is stored in browser local storage.** An HttpOnly cookie would be
-  safer against script injection.
-- **No pagination** on lists.
+- The AI call runs inside the upload request, so the user waits a few seconds. A background job queue would be better.
+- A new version is compared with the previous upload, not with the last approved state.
+- Alerts have no read/unread state, and lists are not paginated.
+- Only text-based PDFs work (no OCR for scanned files).
+- The login token is kept in browser local storage; an HttpOnly cookie would be safer.
+- Organisations and users are created through the seed command or Django admin; there is no screen for it.
+- Render's free plan sleeps when idle, so the first request can take up to a minute.
 
-## 10. Onboarding another organisation
+## 10. Adding another organisation
 
-No code is copied. A new organisation is one row in `Organisation` (name, slug,
-brand colour, approval setting) plus its users and projects. Beta is onboarded
-this way by the seed command: it has its own colour and requires a comment on
-approval, while Alpha does not. The same approach holds for 100 organisations;
-at that scale the next steps would be database indexes on `organisation`, an
-admin screen for onboarding, and per-organisation usage limits for AI calls.
+Add one row to `Organisation` (name, slug, brand colour, approval setting), then its users and projects. No code is copied. Beta is set up this way by the seed command.
 
 ## 11. Deployment
 
-```
-Vercel  (React build, HTTPS)  ──►  Render web service (Django + gunicorn, HTTPS)  ──►  Render PostgreSQL
-```
-
-**Backend and database: Render.** `render.yaml` describes both.
-
-1. In Render choose **New > Blueprint** and pick this repository.
-2. Enter the three values Render asks for: `OPENAI_API_KEY`,
-   `SEED_USER_PASSWORD` and `FRONTEND_BASE_URL` (the Vercel address; it can be
-   filled in after step 4).
-3. Render installs the packages, then on every start runs the migrations and
-   the seed command before starting gunicorn. `DATABASE_URL` and
-   `DJANGO_SECRET_KEY` are created by Render. The API's own address is read from
-   Render's `RENDER_EXTERNAL_URL`, so `BACKEND_BASE_URL` needs no value there.
-
-**Frontend: Vercel.**
-
-4. Import the repository in Vercel with **Root Directory** `frontend`, and set
-   `VITE_API_BASE_URL` to the Render address (for example
-   `https://project-change-desk-api.onrender.com`). `frontend/vercel.json` sends
-   every path to the React app so page refreshes work.
-5. Put the Vercel address into `FRONTEND_BASE_URL` on Render. Only that address
-   is allowed to call the API (CORS).
-
-**Health check:** `GET /api/health/` returns `{"status": "ok"}` when the API can
-reach its database. Render uses it to decide whether a deploy is healthy.
-
-**Earlier AWS attempt.** The first plan was EC2 + RDS + CloudFront. The AWS
-account available was restricted by an organisation policy that denies EC2 and
-RDS, so the app was deployed on Render and Vercel instead. The AWS files from
-that attempt are in the Git history (commit `718d0b7`) and were never run.
+- **Frontend:** Vercel, root directory `frontend`, with `VITE_API_BASE_URL` set to the API address.
+- **API and database:** Render, created from `render.yaml`. Migrations and the seed command run on every start.
+- `FRONTEND_BASE_URL` on Render holds the Vercel address; only that address may call the API.
+- Secrets (`OPENAI_API_KEY`, `SEED_USER_PASSWORD`, `DJANGO_SECRET_KEY`, `DATABASE_URL`) are set in the Render dashboard, not in the repository.
+- `GET /api/health/` reports whether the API can reach its database.
 
 ## 12. AI assistance and third-party code
 
-- **AI coding assistant.** This project was built with substantial help from
-  Claude (Anthropic) through Claude Code, covering the data model, API, tests,
-  frontend and this README. Commits carry a `Co-Authored-By` line.
-- **Third-party libraries.** Django, Django REST Framework, django-cors-headers,
-  openai, pypdf, python-dotenv, psycopg, dj-database-url, gunicorn, whitenoise;
-  React, React Router, axios, Vite. All are open source and listed in
-  `backend/requirements.txt` and `frontend/package.json`.
-- No other third-party code was copied in.
+I used Claude (an AI coding assistant) while building this project. All libraries are open source and listed in `backend/requirements.txt` and `frontend/package.json`; no other third-party code was copied in.
