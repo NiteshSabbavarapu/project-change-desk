@@ -19,7 +19,7 @@ Built for the FUTÉ Full-Stack AI Developer Practical Assessment.
 | API | https://project-change-desk-api.onrender.com (health check: `/api/health/`) |
 | Test accounts | `alpha_designer`, `alpha_reviewer`, `alpha_marketing`, `beta_reviewer`. All four share one password, which is sent privately with the submission and is not stored in this repository. |
 | Hours spent | 4hrs |
-| Incomplete features | See [Known limitations](#9-known-limitations) |
+| Required features | All features in the brief are implemented. Design trade-offs are listed under [Known limitations](#9-known-limitations). |
 
 ## 2. Tech stack
 
