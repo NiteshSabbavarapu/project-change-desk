@@ -63,6 +63,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -142,16 +143,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
-
-
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # filled by `collectstatic`
 
 
 # Django REST Framework: every API needs a logged-in user by default
@@ -164,6 +156,9 @@ REST_FRAMEWORK = {
     ],
     # Limits password guessing on the login API
     'DEFAULT_THROTTLE_RATES': {'login': '10/min'},
+    # Behind CloudFront + nginx the real visitor IP is 2 proxies back.
+    # Unset locally (no proxies).
+    'NUM_PROXIES': int(os.environ['NUM_PROXIES']) if os.environ.get('NUM_PROXIES') else None,
 }
 
 # Only our own frontend is allowed to call the API
@@ -174,3 +169,21 @@ CSRF_TRUSTED_ORIGINS = [FRONTEND_BASE_URL, BACKEND_BASE_URL]
 OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
 OPENAI_MODEL = os.environ.get('OPENAI_MODEL', 'gpt-4o-mini')
 OPENAI_TIMEOUT_SECONDS = int(os.environ.get('OPENAI_TIMEOUT_SECONDS', '30'))
+
+
+# ---------------------------------------------------------------------------
+# Production hardening (only when DEBUG is off)
+# ---------------------------------------------------------------------------
+if not DEBUG:
+    if SECRET_KEY == 'dev-only-insecure-key':
+        raise RuntimeError('Set DJANGO_SECRET_KEY in production.')
+    # nginx tells Django the original request was HTTPS
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    # Browsers remember to use HTTPS for one day. The HTTP -> HTTPS redirect
+    # itself is done by CloudFront, so SECURE_SSL_REDIRECT is not needed here.
+    SECURE_HSTS_SECONDS = 86400
+    SILENCED_SYSTEM_CHECKS = ['security.W008']
+    X_FRAME_OPTIONS = 'DENY'
