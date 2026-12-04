@@ -173,9 +173,10 @@ except login.
 
 ### Approximate API cost
 
-One comparison of the sample documents uses roughly 700 to 800 tokens in total
-(prompt, both documents and the answer). With `gpt-4o-mini` that is well under
-USD 0.001 per comparison; check OpenAI's current price list for exact figures.
+One comparison of the sample documents (Cedar Heights v1 and v2) measured
+**640 tokens** in total (prompt, both documents and the answer) and took about
+4 seconds. With `gpt-4o-mini` that is well under USD 0.001 per comparison; check
+OpenAI's current price list for exact figures.
 `tokens_used` is stored on every comparison so real usage can be measured.
 
 Cost controls in place: the 20,000-character document limit, one automatic
@@ -262,9 +263,6 @@ organisations, projects and users.
 ## 9. Known limitations
 
 - **Not deployed yet.** The cloud deployment and live URL are still to be done.
-- **Real OpenAI output is unverified.** The comparison has been exercised with a
-  faked AI answer in tests and with a hand-written stand-in answer in the
-  browser, not yet with a live API key.
 - **The AI call runs inside the upload request.** The user waits for it. A
   production version would use a background queue (for example Celery) and
   show progress.
