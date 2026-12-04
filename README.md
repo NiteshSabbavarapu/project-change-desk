@@ -18,7 +18,7 @@ Built for the FUTÉ Full-Stack AI Developer Practical Assessment.
 | Live application | https://project-change-desk-six.vercel.app |
 | API | https://project-change-desk-api.onrender.com (health check: `/api/health/`) |
 | Test accounts | `alpha_designer`, `alpha_reviewer`, `alpha_marketing`, `beta_reviewer`. All four share one password, which is sent privately with the submission and is not stored in this repository. |
-| Hours spent | _to be filled in by the candidate_ |
+| Hours spent | 4hrs |
 | Incomplete features | See [Known limitations](#9-known-limitations) |
 
 ## 2. Tech stack
