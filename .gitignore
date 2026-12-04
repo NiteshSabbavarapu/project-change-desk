@@ -1,0 +1,18 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+db.sqlite3
+
+# Secrets
+.env
+
+# Node
+node_modules/
+dist/
+
+# Local tooling
+.claude/
+
+# Editor
+.idea/
